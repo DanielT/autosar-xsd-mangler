@@ -112,7 +112,7 @@ pub(crate) struct XsdFileInfo {
     desc: &'static str,
 }
 
-const XSD_CONFIG: [XsdFileInfo; 22] = [
+const XSD_CONFIG: &[XsdFileInfo] = &[
     XsdFileInfo {
         name: "AUTOSAR_4-0-1.xsd",
         ident: "Autosar_4_0_1",
@@ -222,6 +222,11 @@ const XSD_CONFIG: [XsdFileInfo; 22] = [
         name: "AUTOSAR_00054.xsd",
         ident: "Autosar_00054",
         desc: "AUTOSAR R25-11",
+    },
+    XsdFileInfo {
+        name: "AUTOSAR_00055.xsd",
+        ident: "Autosar_00055",
+        desc: "AUTOSAR R26-11",
     },
 ];
 
