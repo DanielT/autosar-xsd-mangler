@@ -313,7 +313,7 @@ fn parse_element(
         let ordered = mm_attributes
             .get("pureMM.isOrdered")
             .is_some_and(|val| val == "true");
-        let splittable = mm_attributes.contains_key("atpSplitable");
+        let splittable = is_splittable(&mm_attributes);
         let restrict_std = get_restrict_to_standard(&mm_attributes);
 
         Ok(XsdElement {
@@ -362,7 +362,7 @@ fn parse_element(
             let ordered = mm_attributes
                 .get("pureMM.isOrdered")
                 .is_some_and(|val| val == "true");
-            let splittable = mm_attributes.contains_key("atpSplitable");
+            let splittable = is_splittable(&mm_attributes);
             let restrict_std = get_restrict_to_standard(&mm_attributes);
 
             Ok(XsdElement {
@@ -1011,6 +1011,16 @@ fn skip_annotation(parser: &mut EventReader<BufReader<File>>) -> Result<(), Stri
     Ok(())
 }
 
+/// Returns true if the element's metamodel attributes mark it as splittable.
+///
+/// Schemas up to AUTOSAR_00054 use the `atpSplitable` stereotype for this, from
+/// AUTOSAR_00055 on they use the `atp.Splitkey` tag instead. Both markers are
+/// accepted (and some schemas use both) so that no splittable element is ever
+/// lost; losing one could fail loading models produced by third-party tools.
+fn is_splittable(mm_attributes: &HashMap<String, String>) -> bool {
+    mm_attributes.contains_key("atpSplitable") || mm_attributes.contains_key("atp.Splitkey")
+}
+
 /// Returns true if a comma-separated `stereotypes` appinfo text contains `name`.
 ///
 /// Newer schemas combine stereotypes in one appinfo, e.g. `atpSplitable,atpVariation`
@@ -1257,7 +1267,8 @@ impl XsdModelGroupItem {
 
 #[cfg(test)]
 mod tests {
-    use super::has_stereotype;
+    use super::{has_stereotype, is_splittable};
+    use std::collections::HashMap;
 
     #[test]
     fn stereotype_matching_handles_combined_lists() {
@@ -1266,5 +1277,28 @@ mod tests {
         assert!(has_stereotype("atpVariation, atpSplitable", "atpSplitable"));
         assert!(!has_stereotype("atpVariation", "atpSplitable"));
         assert!(!has_stereotype("atpSplitableExtra", "atpSplitable"));
+    }
+
+    fn attrs(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn splittable_accepts_stereotype_tag_or_both() {
+        assert!(is_splittable(&attrs(&[("atpSplitable", "true")])));
+        assert!(is_splittable(&attrs(&[("atp.Splitkey", "symbol")])));
+        assert!(is_splittable(&attrs(&[
+            ("atpSplitable", "true"),
+            ("atp.Splitkey", "symbol"),
+        ])));
+        assert!(!is_splittable(&attrs(&[("atpVariation", "true")])));
+        assert!(!is_splittable(&attrs(&[])));
+        // the splitkey value is irrelevant, only the presence of the tag counts
+        assert!(is_splittable(&attrs(&[("atp.Splitkey", "")])));
+        // other atp.* tags do not count
+        assert!(!is_splittable(&attrs(&[("atp.UriDef", "foo")])));
     }
 }
